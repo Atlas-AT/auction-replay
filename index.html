@@ -2,14 +2,14 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>auction-replay: read the auction before it resolves</title>
 <style>
-body{background:#171512;color:#F5EFE6;font-family:ui-monospace,Menlo,monospace;margin:0;padding:24px}
-h1{font-size:28px;margin:0} .clay{color:#D97757} .muted{color:#C9BBA6}
-button{background:#211D18;color:#F5EFE6;border:1px solid #D97757;border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer}
-button:hover{background:#D97757;color:#171512}
-#wrap{max-width:1280px;margin:auto} canvas{width:100%;background:#1D1A16;border-radius:12px}
+body{background:#000000;color:#E8FFE8;font-family:ui-monospace,Menlo,monospace;margin:0;padding:24px}
+h1{font-size:28px;margin:0} .clay{color:#00FF41} .muted{color:#7DFF9A}
+button{background:#031007;color:#E8FFE8;border:1px solid #00FF41;border-radius:8px;padding:8px 16px;font:inherit;cursor:pointer}
+button:hover{background:#00FF41;color:#000000}
+#wrap{max-width:1280px;margin:auto} canvas{width:100%;background:#000000;border-radius:12px}
 .row{display:flex;gap:12px;align-items:center;margin:14px 0;flex-wrap:wrap}
-input[type=range]{flex:1;accent-color:#D97757}
-#call{display:none;background:#211D18;border:1px solid #D97757;border-radius:12px;padding:16px;margin:14px 0}
+input[type=range]{flex:1;accent-color:#00FF41}
+#call{display:none;background:#031007;border:1px solid #00FF41;border-radius:12px;padding:16px;margin:14px 0}
 </style></head><body><div id="wrap">
 <h1>auction-replay <span class="clay">read the auction before it resolves</span></h1>
 <p class="muted">BTC cash session, Fri Dec 11 2026, 09:30-16:00 ET. Binance BTCUSDT spot aggTrades, 5-minute footprint bars, $10 buckets. Education only, no signals, no P&amp;L.</p>
@@ -48,36 +48,36 @@ function draw(){
   const y=p=>top+(hi-p)/(hi-lo)*plotH;
   const bw=plotW/78;
   ctx.font='13px ui-monospace,monospace';
-  for(let g=0;g<=4;g++){const p=lo+(hi-lo)*g/4;ctx.strokeStyle='#2A251F';ctx.beginPath();ctx.moveTo(70,y(p));ctx.lineTo(70+plotW,y(p));ctx.stroke();
-    ctx.fillStyle='#C9BBA6';ctx.fillText(fmt(p),8,y(p)+4);}
+  for(let g=0;g<=4;g++){const p=lo+(hi-lo)*g/4;ctx.strokeStyle='#0A2E14';ctx.beginPath();ctx.moveTo(70,y(p));ctx.lineTo(70+plotW,y(p));ctx.stroke();
+    ctx.fillStyle='#7DFF9A';ctx.fillText(fmt(p),8,y(p)+4);}
   shown.forEach((b,k)=>{
     const x=70+k*bw;
     for(const c of b.cells){
       const tot=c[1]+c[2]; if(tot<0.05) continue;
       const buy=c[1]>=c[2];
-      ctx.fillStyle=buy?'rgba(46,160,110,0.75)':'rgba(229,72,77,0.75)';
+      ctx.fillStyle=buy?'rgba(0,255,65,0.85)':'rgba(255,60,60,0.80)';
       const h=Math.max(2,(10/(hi-lo))*plotH);
       ctx.fillRect(x+1,y(c[0]+10),bw-2,h);
     }
-    ctx.strokeStyle=b.c>=b.o?'#2EA06E':'#E5484D';
+    ctx.strokeStyle=b.c>=b.o?'#00FF41':'#FF3C3C';
     ctx.strokeRect(x+1,y(b.h),bw-2,Math.max(2,y(b.l)-y(b.h)));
   });
   const pr=profile(i);
-  ctx.fillStyle='#D97757';ctx.fillText('POC '+fmt(pr.poc),1070,24);
-  ctx.fillStyle='#C9BBA6';ctx.fillText('VAH '+fmt(pr.vah),1070,44);ctx.fillText('VAL '+fmt(pr.val),1070,64);
+  ctx.fillStyle='#00FF41';ctx.fillText('POC '+fmt(pr.poc),1070,24);
+  ctx.fillStyle='#7DFF9A';ctx.fillText('VAH '+fmt(pr.vah),1070,44);ctx.fillText('VAL '+fmt(pr.val),1070,64);
   for(const p in pr.vol){
     const w=pr.vol[p]/pr.max*150;
-    ctx.fillStyle=(+p===pr.poc)?'#D97757':'#4A4034';
+    ctx.fillStyle=(+p===pr.poc)?'#00FF41':'#14532D';
     ctx.fillRect(1070,y(+p+10),w,Math.max(2,(10/(hi-lo))*plotH-1));
   }
-  ctx.strokeStyle='#D97757';ctx.setLineDash([6,4]);
+  ctx.strokeStyle='#00FF41';ctx.setLineDash([6,4]);
   for(const p of [pr.poc,pr.vah,pr.val]){ctx.beginPath();ctx.moveTo(70,y(p));ctx.lineTo(70+plotW,y(p));ctx.stroke();}
   ctx.setLineDash([]);
   const cvds=shown.map(b=>b.cvd), cmax=Math.max(...cvds,1), cmin=Math.min(...cvds,-1);
-  ctx.strokeStyle='#8E75B2';ctx.beginPath();
+  ctx.strokeStyle='#00E5FF';ctx.beginPath();
   cvds.forEach((v,k)=>{const x=70+k*bw+bw/2, yy=520+(cmax-v)/(cmax-cmin)*90; k?ctx.lineTo(x,yy):ctx.moveTo(x,yy);});
-  ctx.stroke();ctx.fillStyle='#C9BBA6';ctx.fillText('CVD '+fmt(bars[i].cvd)+' BTC',70,512);
-  ctx.fillStyle='#F5EFE6';ctx.font='16px ui-monospace,monospace';
+  ctx.stroke();ctx.fillStyle='#7DFF9A';ctx.fillText('CVD '+fmt(bars[i].cvd)+' BTC',70,512);
+  ctx.fillStyle='#E8FFE8';ctx.font='16px ui-monospace,monospace';
   ctx.fillText(clock(i)+'  close '+fmt(bars[i].c)+'  delta '+(bars[i].delta>=0?'+':'')+fmt(bars[i].delta)+' BTC',70,630);
   document.getElementById('clock').textContent=clock(i);
   document.getElementById('scrub').value=i;
