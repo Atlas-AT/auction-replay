@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360">
-<rect width="1280" height="360" fill="#000000"/>
-<g font-family="monospace">
-<text x="70" y="150" font-size="84" fill="#E8FFE8">auction-replay</text>
-<text x="70" y="220" font-size="36" fill="#00FF41">Read the auction before it resolves.</text>
-<text x="70" y="280" font-size="26" fill="#7DFF9A">Footprint, developing profile, CVD. Call it before the tape answers.</text>
-</g>
-<g><rect x="980" y="90" width="34" height="180" fill="#00FF41" opacity="0.8"/><rect x="1024" y="140" width="34" height="130" fill="#FF3C3C" opacity="0.8"/><rect x="1068" y="70" width="34" height="200" fill="#00FF41" opacity="0.8"/><rect x="1112" y="110" width="34" height="160" fill="#00FF41"/></g>
-</svg>

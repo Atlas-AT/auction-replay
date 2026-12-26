@@ -1,39 +1,79 @@
-**Live demo: [https://atlas-at.github.io/auction-replay/](https://atlas-at.github.io/auction-replay/)**
+<p align="center">
+  <img src="assets/hero.png" alt="auction-replay: read the auction before it resolves" width="100%">
+</p>
 
-![auction-replay v0.2 footprint replay](assets/replay-v0.2.png)
+<p align="center">
+  <a href="https://atlas-at.github.io/auction-replay/"><img src="https://img.shields.io/badge/Live%20Demo-00E5FF?style=flat&logo=googlechrome&logoColor=041016" alt="Live Demo"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/25%20BTC%20Sessions-111827" alt="25 BTC Sessions">
+  <img src="https://img.shields.io/badge/Zero%20Install-0F172A" alt="Zero Install">
+  <a href="https://x.com/intent/post?text=auction-replay%3A%20read%20the%20auction%20before%20it%20resolves&url=https%3A%2F%2Fatlas-at.github.io%2Fauction-replay%2F&via=traderatlas_"><img src="https://img.shields.io/badge/Share%20on%20X-000000?style=social&logo=x&logoColor=black" alt="Share on X"></a>
+</p>
 
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Order flow](https://img.shields.io/badge/order-flow-D97757)
-![Auction theory](https://img.shields.io/badge/auction-theory-6644c1)
-![No install](https://img.shields.io/badge/no-install-blue)
-[![Share on X](https://img.shields.io/badge/share-on%20X-000000?logo=x)](https://x.com/intent/post?text=auction-replay%3A%20read%20the%20auction%20before%20it%20resolves&url=https://atlas-at.github.io/auction-replay/)
+<p align="center"><strong>Read the auction before it resolves.</strong></p>
+
+<p align="center">
+  <a href="https://atlas-at.github.io/auction-replay/">Live Demo</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#inside-the-replay">Inside the replay</a> ·
+  <a href="#controls">Controls</a> ·
+  <a href="#add-a-session">Add a session</a> ·
+  <a href="#honest-limits">Honest limits</a>
+</p>
 
 # auction-replay
 
-**Read the auction before it resolves.** Order-flow education is screenshots and hindsight. auction-replay replays a real BTC cash session bar by bar, footprint, developing profile and CVD building live, and pauses to make you call acceptance or rejection before the tape answers.
+Order-flow education is screenshots and hindsight. **auction-replay** plays a real BTC cash session bar by bar: footprint, developing profile, and CVD build live, then the tape pauses so you call acceptance, rejection, or rotation before the next 30 minutes print.
 
-## Play
+> Education only. No signals, no P&L, no advice.
 
-Open the [live demo](https://atlas-at.github.io/auction-replay/), or serve this folder and open `index.html`. No install, no backend, no keys.
+**[Launch Live Demo](https://atlas-at.github.io/auction-replay/)**
+
+## Inside the replay
+
+Mid-session footprint with the developing profile, prior-day and overnight levels, volume row, and CVD. Then the drill: a midday call, followed by the 30-minute debrief.
+
+<p align="center">
+  <img src="assets/replay-footprint.png" alt="Mid-session auction-replay: footprint bars, developing volume profile with POC, VAH and VAL, prior-day and overnight levels, volume row, and CVD" width="100%">
+</p>
+<p align="center">
+  <img src="assets/replay-debrief.png" alt="auction-replay debrief after a midday call: the next 30 minutes revealed beside the chart, with the score saved locally" width="100%">
+</p>
+
+## How it works
+
+<p align="center">
+  <img src="assets/how-it-works.png" alt="How auction-replay works: tape builds live, pause and call it, then a 30-minute debrief" width="100%">
+</p>
+
+Each cash session is 09:30-16:00 ET, packed into 78 five-minute footprint bars with $10 buckets. As bars print, the developing profile rebuilds from the session so far. POC is the highest-volume price. The value area is the contiguous 70% of volume expanded outward from POC: at each step the algorithm adds the adjacent side with more volume, and a tie expands both sides.
+
+Three pause points land at the open, midday, and the final hour. The question follows the level in play. Buttons match that context: acceptance beyond VAH or VAL, rejection back into value, or rotation to POC. After the call, the next 30 minutes are revealed and scored on what the tape actually did. Call history stays in `localStorage`.
+
+## Controls
+
+| Control | What it does |
+| --- | --- |
+| Footprint cells | Volume-intensity shading, bid × ask prints when bars are wide enough, stacked imbalance outlines |
+| Developing profile | POC and contiguous 70% value area update every bar; dashed lines cross the footprint |
+| Reference levels | Prior cash-session high, low, POC, VAH, VAL, overnight range, and the session open |
+| Sessions | 25 real BTCUSDT cash sessions, plus **Blind random** to hide the date until the close |
+| `Space` | Play / pause |
+| `Left` / `Right` | Step one bar |
+| Jump buttons | Land on the open, midday, or final-hour pause |
+| History | Call score and debrief notes persist in `localStorage` |
+
+<a id="add-a-session"></a>
+
+## Run locally & add a session
+
+Serve the folder and open the page. Sessions load over HTTP.
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Pick a session, or use **Blind random** to hide the date until the close. Space plays and pauses. Left and Right step one bar. Jump buttons land on the three pause points.
-
-Each cash session is Friday-style US hours: 09:30-16:00 ET. Binance BTCUSDT spot aggTrades are aggregated into 5-minute footprint bars with $10 buckets. Venue prices differ slightly from Coinbase spot.
-
-## How it works
-
-- Footprint cells use volume-intensity shading, bid × ask prints when bars are wide enough, and stacked imbalance outlines.
-- Developing volume profile on the right: POC and a contiguous 70% value area expand outward from POC every bar.
-- Reference levels: prior cash-session high, low, POC, VAH, VAL, overnight range, and the session open.
-- Per-bar volume row, clock labels, and a CVD panel with a zero line.
-- Three pause points: opening, midday, final hour. Buttons match the question at the level in play. The call is scored on acceptance beyond VAH/VAL, rejection back into value, or rotation to POC over the next 30 minutes.
-- After each call, the next 30 minutes are revealed with a short debrief. Call history stays in `localStorage`.
-
-## Add a session
+Then open [http://localhost:8000](http://localhost:8000).
 
 Daily aggTrades zips come from the Binance Vision public archive. Download the session date and the prior cash day, then aggregate:
 
@@ -49,15 +89,20 @@ python3 scripts/verify_sessions.py sessions
 
 ## Honest limits
 
-- Education only. No signals, no P&L, no advice. A correct call here proves nothing about live trading.
-- Sessions are pre-aggregated replay cells, not a live tape and not raw trade redistribution.
-- No order book or DOM: there is no free tick book history.
-- Delta sign follows the aggTrades maker flag convention; it is aggressive flow, not intent.
+<p align="center">
+  <img src="assets/limits.png" alt="Honest limits: education only, pre-aggregated replay cells, no DOM or order book" width="100%">
+</p>
 
-## Data
+- **Education only.** No signals, no P&L, no advice. A correct call here proves nothing about live trading.
+- **Pre-aggregated replay cells.** Sessions are packed from Binance BTCUSDT aggTrades. This is a replay, not a live tape, and raw trades are not redistributed.
+- **No DOM / order book.** There is no free historical tick book. Delta is aggressive flow from the aggTrades maker flag, not intent.
+
+### Data
 
 Aggregated from Binance Vision public daily aggTrades for BTCUSDT. Cash window 09:30-16:00 America/New_York, 5-minute bars, $10 price buckets, buy/sell split by `isBuyerMaker`. Prior-day references use the previous weekday cash session. Overnight range is 16:00 ET to 09:30 ET.
 
 ## License
 
-MIT © 2026 Atlas
+MIT. Copyright (c) 2026 Trader Atlas. See [LICENSE](LICENSE).
+
+Maintained by [Atlas-AT](https://github.com/Atlas-AT).
