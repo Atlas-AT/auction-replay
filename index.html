@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>auction-replay: read the auction before it resolves</title>
+<link rel="icon" href="data:,">
 <style>
 :root{--bg:#000;--fg:#E8FFE8;--g:#00FF41;--m:#7DFF9A;--panel:#031007;--red:#FF3C3C;--cyan:#00E5FF;--amber:#FFC14D}
 *{box-sizing:border-box}
@@ -11,8 +12,15 @@ body{background:var(--bg);color:var(--fg);font-family:ui-monospace,Menlo,monospa
 h1{font-size:26px;margin:0} .clay{color:var(--g)} .muted{color:var(--m)}
 a{color:var(--g)}
 button,select{background:var(--panel);color:var(--fg);border:1px solid var(--g);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
-button:hover,select:hover{background:var(--g);color:#000}
+button:hover:not(:disabled),select:hover{background:var(--g);color:#000}
 button:disabled{opacity:.45;cursor:not-allowed}
+#convictionRow{margin:10px 0 4px}
+#convictionRow button{padding:6px 10px;min-width:72px}
+#convictionRow button.conviction-active{background:var(--g);color:#000;border-color:var(--amber)}
+#convictionHint{font-size:13px}
+#tierScore{margin:4px 0 12px;font-size:13px;line-height:1.5}
+#tierScore .tier-stat{margin-right:2px}
+#tierScore .tier-small{opacity:.55;color:var(--m)}
 #wrap{max-width:1320px;margin:auto}
 canvas{width:100%;background:#000;border-radius:12px;display:block}
 .row{display:flex;gap:10px;align-items:center;margin:12px 0;flex-wrap:wrap}
@@ -50,6 +58,13 @@ input[type=range]{flex:1;accent-color:var(--g);min-width:180px}
 </div>
 <div id="call">
   <strong>Pause point.</strong> <span id="callq"></span>
+  <div class="row" id="convictionRow">
+    <span class="muted">Conviction</span>
+    <button type="button" data-conviction="1">1 Low</button>
+    <button type="button" data-conviction="2">2 Med</button>
+    <button type="button" data-conviction="3">3 High</button>
+    <span id="convictionHint" class="muted">Select 1, 2, or 3 before calling.</span>
+  </div>
   <div class="row" id="callButtons"></div>
 </div>
 <div id="debrief">
@@ -57,7 +72,8 @@ input[type=range]{flex:1;accent-color:var(--g);min-width:180px}
   <div class="row"><button id="continueBtn" type="button">Continue replay</button></div>
 </div>
 <p id="score" class="muted">Calls: 0/0. Score the level in play: acceptance beyond VAH/VAL, rejection back into value, or rotation to POC.</p>
-<p class="muted">Space play/pause. Left/Right step one bar. Developing profile on the right. CVD under the volume row. Data: Binance Vision public archive, aggregated for replay.</p>
+<p id="tierScore" class="muted">By conviction: 1: — (n=0) · 2: — (n=0) · 3: — (n=0)</p>
+<p class="muted">Space play/pause. Left/Right step one bar. At a pause, 1/2/3 set conviction before you call. Developing profile on the right. CVD under the volume row. Data: Binance Vision public archive, aggregated for replay.</p>
 </div>
 <script>
 const PAUSES = [6, 30, 60];
@@ -74,6 +90,7 @@ let timer = null;
 let blind = false;
 let revealed = false;
 let pendingPause = null;
+let conviction = null;
 let highlightLevel = null;
 let debriefUntil = null;
 const done = {};
@@ -88,14 +105,59 @@ function clock(idx){const m=570+idx*5;return String(Math.floor(m/60)).padStart(2
 function lastBar(){return bars.length-1;}
 
 function loadStore(){
-  try{return JSON.parse(localStorage.getItem(STORE_KEY))||{calls:[],hits:0,total:0};}
-  catch(e){return {calls:[],hits:0,total:0};}
+  try{
+    const s=JSON.parse(localStorage.getItem(STORE_KEY));
+    if(!s || typeof s!=='object') return {calls:[],hits:0,total:0};
+    if(!Array.isArray(s.calls)) s.calls=[];
+    if(typeof s.hits!=='number') s.hits=0;
+    if(typeof s.total!=='number') s.total=0;
+    return s;
+  }catch(e){return {calls:[],hits:0,total:0};}
 }
 function saveStore(s){localStorage.setItem(STORE_KEY, JSON.stringify(s));}
+function isConviction(n){return n===1||n===2||n===3;}
+function tierStats(calls){
+  const stats={1:{hits:0,n:0},2:{hits:0,n:0},3:{hits:0,n:0}};
+  for(const c of (calls||[])){
+    const t=c && c.conviction;
+    if(!isConviction(t)) continue;
+    stats[t].n+=1;
+    if(c.hit) stats[t].hits+=1;
+  }
+  return stats;
+}
+function formatTier(tier, st){
+  const rate=st.n?Math.round(st.hits/st.n*100)+'%':'—';
+  return tier+': '+rate+' (n='+st.n+')';
+}
 function renderScore(extra){
   const s=loadStore();
   const base='Calls: '+s.hits+'/'+s.total+' correct. Score the level in play: acceptance beyond VAH/VAL, rejection back into value, or rotation to POC.';
   document.getElementById('score').textContent=extra?base+' '+extra:base;
+  const stats=tierStats(s.calls);
+  const line=document.getElementById('tierScore');
+  line.innerHTML='By conviction: '+[1,2,3].map(tier=>{
+    const st=stats[tier];
+    const cls=st.n<10?'tier-stat tier-small':'tier-stat';
+    return '<span class="'+cls+'" data-tier="'+tier+'">'+formatTier(tier, st)+'</span>';
+  }).join(' · ');
+}
+function syncConvictionUI(){
+  document.querySelectorAll('#convictionRow [data-conviction]').forEach(btn=>{
+    const on=conviction===+btn.dataset.conviction;
+    btn.classList.toggle('conviction-active', on);
+    btn.setAttribute('aria-pressed', on?'true':'false');
+  });
+  const hint=document.getElementById('convictionHint');
+  hint.style.display=isConviction(conviction)?'none':'inline';
+  document.querySelectorAll('#callButtons button').forEach(btn=>{
+    btn.disabled=!isConviction(conviction);
+  });
+}
+function setConviction(n){
+  if(pendingPause==null || !isConviction(n)) return;
+  conviction=n;
+  syncConvictionUI();
 }
 
 function profile(upto){
@@ -444,6 +506,7 @@ function maybeReveal(){
 
 function openPause(idx){
   pendingPause=idx;
+  conviction=null;
   pausePlayback();
   const plan=pausePlan(idx);
   highlightLevel=plan.level;
@@ -455,9 +518,11 @@ function openPause(idx){
     el.type='button';
     el.dataset.call=btn.id;
     el.textContent=btn.label;
+    el.disabled=true;
     el.onclick=()=>submitCall(btn.id);
     box.appendChild(el);
   });
+  syncConvictionUI();
   document.getElementById('call').style.display='block';
   document.getElementById('debrief').style.display='none';
   draw();
@@ -487,6 +552,9 @@ function step(){
 
 function submitCall(call){
   if(pendingPause==null) return;
+  if(!isConviction(conviction)) return;
+  const lockedConviction=conviction;
+  conviction=lockedConviction;
   const idx=pendingPause;
   const plan=pausePlan(idx);
   const result=classifyOutcome(idx);
@@ -501,6 +569,7 @@ function submitCall(call){
     call,
     outcome: result.outcome,
     hit,
+    conviction: lockedConviction,
     level: plan.level,
     levelName: plan.levelName,
     at: clock(idx)
@@ -526,13 +595,14 @@ function submitCall(call){
     'You called '+call.replace('_',' ')+' at '+clock(idx)+' on '+plan.levelName+' '+fmt(plan.level)+'. '+
     'The next 30 minutes resolved as '+outcomeLabel+'. '+
     result.reasons.join('; ')+'. '+
-    'Close moved '+(result.move>=0?'+':'')+result.move.toFixed(2)+'% to '+fmt(result.end.c)+'.';
+    'Close moved '+(result.move>=0?'+':'')+result.move.toFixed(2)+'% to '+fmt(result.end.c)+'. '+
+    'Conviction '+lockedConviction+'/3.';
   document.getElementById('debrief').style.display='block';
   renderScore('Last: '+(hit?'read it':'missed')+' at '+clock(idx)+'.');
 }
 
 function resetSessionState(){
-  i=0; playing=false; pendingPause=null; highlightLevel=null; debriefUntil=null; revealed=!blind;
+  i=0; playing=false; pendingPause=null; conviction=null; highlightLevel=null; debriefUntil=null; revealed=!blind;
   Object.keys(done).forEach(k=>delete done[k]);
   pausePlayback();
   document.getElementById('call').style.display='none';
@@ -596,8 +666,16 @@ document.getElementById('continueBtn').onclick=()=>{
   debriefUntil=null;
   draw();
 };
+document.querySelectorAll('#convictionRow [data-conviction]').forEach(btn=>{
+  btn.onclick=()=>setConviction(+btn.dataset.conviction);
+});
 document.addEventListener('keydown', e=>{
   if(e.target && (e.target.tagName==='INPUT' || e.target.tagName==='SELECT' || e.target.tagName==='TEXTAREA')) return;
+  if(pendingPause!=null && (e.key==='1' || e.key==='2' || e.key==='3')){
+    e.preventDefault();
+    setConviction(+e.key);
+    return;
+  }
   if(e.code==='Space'){e.preventDefault(); if(pendingPause==null){playing?pausePlayback():play();}}
   if(e.code==='ArrowRight'){e.preventDefault(); if(pendingPause==null){pausePlayback(); setIndex(i+1,true);}}
   if(e.code==='ArrowLeft'){e.preventDefault(); if(pendingPause==null){pausePlayback(); setIndex(i-1,true);}}
@@ -626,7 +704,7 @@ window.auctionReplay = {
   profileAt: (n)=>profile(n),
   pausePlan,
   classifyOutcome,
-  getState: ()=>({i, pendingPause, blind, revealed, session: DATA && DATA.session, done:{...done}})
+  getState: ()=>({i, pendingPause, conviction, blind, revealed, session: DATA && DATA.session, done:{...done}})
 };
 </script>
 </body>
