@@ -48,7 +48,7 @@ Mid-session footprint with the developing profile, prior-day and overnight level
 
 Each cash session is 09:30-16:00 ET, packed into 78 five-minute footprint bars with $10 buckets. As bars print, the developing profile rebuilds from the session so far. POC is the highest-volume price. The value area is the contiguous 70% of volume expanded outward from POC: at each step the algorithm adds the adjacent side with more volume, and a tie expands both sides.
 
-Three pause points land at the open, midday, and the final hour. The question follows the level in play. Buttons match that context: acceptance beyond VAH or VAL, rejection back into value, or rotation to POC. After the call, the next 30 minutes are revealed and scored on what the tape actually did. Call history stays in `localStorage`.
+Three pause points land at the open, midday, and the final hour. The question follows the level in play. Buttons match that context: acceptance beyond VAH or VAL, rejection back into value, or rotation to POC. Before the outcome buttons unlock, pick a 1–3 conviction (`1 Low`, `2 Med`, `3 High`) or press `1`, `2`, or `3`. Conviction locks with the call and cannot be changed after the 30-minute reveal. After the call, the next 30 minutes are revealed and scored on what the tape actually did. Call history stays in `localStorage`, including per-tier win rate and sample size `n`. Legacy calls without a conviction still count in the overall score and stay out of the per-tier totals.
 
 ## Controls
 
@@ -60,8 +60,9 @@ Three pause points land at the open, midday, and the final hour. The question fo
 | Sessions | 25 real BTCUSDT cash sessions, plus **Blind random** to hide the date until the close |
 | `Space` | Play / pause |
 | `Left` / `Right` | Step one bar |
+| `1` / `2` / `3` | Set conviction (Low / Med / High) at a pause before calling |
 | Jump buttons | Land on the open, midday, or final-hour pause |
-| History | Call score and debrief notes persist in `localStorage` |
+| History | Call score, locked conviction, and per-tier win rate with `n` persist in `localStorage` |
 
 <a id="add-a-session"></a>
 
