@@ -11,6 +11,7 @@ from datetime import date
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import aggregate_session
 import update_sessions
 
 
@@ -20,28 +21,50 @@ def write_stub_session(sessions_dir: Path, day: str) -> None:
 
 
 class UpdateSessionsTests(unittest.TestCase):
-    def test_required_zip_days_monday_includes_friday_and_sunday(self) -> None:
-        days = update_sessions.required_zip_days(date(2026, 12, 28))
-        self.assertEqual(days, [date(2026, 12, 25), date(2026, 12, 27), date(2026, 12, 28)])
+    def test_previous_cash_day_is_previous_calendar_day(self) -> None:
+        self.assertEqual(aggregate_session.previous_cash_day(date(2026, 12, 26)), date(2026, 12, 25))
+        self.assertEqual(aggregate_session.previous_cash_day(date(2026, 12, 27)), date(2026, 12, 26))
+        self.assertEqual(aggregate_session.previous_cash_day(date(2026, 12, 28)), date(2026, 12, 27))
 
-    def test_required_zip_days_tuesday_needs_monday_and_tuesday(self) -> None:
-        days = update_sessions.required_zip_days(date(2026, 12, 29))
-        self.assertEqual(days, [date(2026, 12, 28), date(2026, 12, 29)])
+    def test_required_zip_days_include_session_and_previous_calendar_day(self) -> None:
+        self.assertEqual(
+            update_sessions.required_zip_days(date(2026, 12, 26)),
+            [date(2026, 12, 25), date(2026, 12, 26)],
+        )
+        self.assertEqual(
+            update_sessions.required_zip_days(date(2026, 12, 28)),
+            [date(2026, 12, 27), date(2026, 12, 28)],
+        )
 
-    def test_missing_weekdays_after_latest_through_yesterday(self) -> None:
+    def test_missing_daily_sessions_include_weekends(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sessions = Path(tmp)
             write_stub_session(sessions, "2026-12-24")
-            missing = update_sessions.missing_weekday_sessions(sessions, date(2026, 12, 28))
-            self.assertEqual(missing, [date(2026, 12, 25)])
+            missing = update_sessions.missing_daily_sessions(sessions, date(2026, 12, 28))
+            self.assertEqual(
+                missing,
+                [date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 27)],
+            )
 
-    def test_weekend_targets_are_skipped_for_explicit_dates(self) -> None:
+    def test_weekend_targets_are_accepted_for_explicit_dates(self) -> None:
         args = update_sessions.parse_args(["--date", "2026-12-26", "--today", "2026-12-28"])
         days, explicit = update_sessions.select_target_days(args, Path("."), date(2026, 12, 28))
         self.assertTrue(explicit)
-        self.assertEqual(days, [])
+        self.assertEqual(days, [date(2026, 12, 26)])
 
-    def test_dry_run_lists_missing_day_and_zips(self) -> None:
+        range_args = update_sessions.parse_args(
+            ["--from", "2026-12-25", "--to", "2026-12-27", "--today", "2026-12-28"]
+        )
+        range_days, range_explicit = update_sessions.select_target_days(
+            range_args, Path("."), date(2026, 12, 28)
+        )
+        self.assertTrue(range_explicit)
+        self.assertEqual(
+            range_days,
+            [date(2026, 12, 25), date(2026, 12, 26), date(2026, 12, 27)],
+        )
+
+    def test_dry_run_lists_missing_days_and_zips(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             sessions = Path(tmp) / "sessions"
             sessions.mkdir()
@@ -51,6 +74,7 @@ class UpdateSessionsTests(unittest.TestCase):
             )
             self.assertEqual(update_sessions.run(args), 0)
             self.assertFalse((sessions / "session-2026-12-25.json").exists())
+            self.assertFalse((sessions / "session-2026-12-26.json").exists())
 
     def test_404_zip_skips_day_without_failing(self) -> None:
         hits: list[str] = []
@@ -82,7 +106,7 @@ class UpdateSessionsTests(unittest.TestCase):
                         "--zips",
                         str(zips),
                         "--date",
-                        "2026-12-25",
+                        "2026-12-26",
                         "--base-url",
                         f"http://{host}:{port}",
                         "--today",
@@ -90,7 +114,7 @@ class UpdateSessionsTests(unittest.TestCase):
                     ]
                 )
                 self.assertEqual(update_sessions.run(args), 0)
-                self.assertFalse((sessions / "session-2026-12-25.json").exists())
+                self.assertFalse((sessions / "session-2026-12-26.json").exists())
                 self.assertTrue(hits)
         finally:
             server.shutdown()

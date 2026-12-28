@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Download Binance daily aggTrades zips and refresh weekday session JSON.
+"""Download Binance daily aggTrades zips and refresh daily session JSON.
 
 Usage:
   python3 scripts/update_sessions.py --dry-run
-  python3 scripts/update_sessions.py --date 2026-12-25 --zips /tmp/binance-zips
+  python3 scripts/update_sessions.py --date 2026-12-26 --zips /tmp/binance-zips
   python3 scripts/update_sessions.py --from 2026-12-25 --to 2026-12-31 --zips /tmp/binance-zips
 
-With no date flags, missing Monday-Friday sessions strictly after the latest
-sessions/session-*.json date through yesterday UTC are selected. Daily zips come
-from:
+With no date flags, missing calendar-day sessions (Monday-Sunday, holidays
+included) strictly after the latest sessions/session-*.json date through
+yesterday UTC are selected. Daily zips come from:
   https://data.binance.vision/data/spot/daily/aggTrades/BTCUSDT/BTCUSDT-aggTrades-YYYY-MM-DD.zip
 
-Each target day needs that day's zip, the previous cash day's zip, and the prior
-calendar day's zip so overnight bounds can be aggregated. A 404 means the zip is
-not published yet; that day is skipped without failing.
+Each target day needs that day's zip and the previous calendar day's zip so
+prior-day cash references and overnight bounds can be aggregated. A 404 means
+the zip is not published yet; that day is skipped without failing.
 """
 
 from __future__ import annotations
@@ -71,10 +71,6 @@ def latest_session_date(sessions_dir: Path) -> date | None:
     return days[-1] if days else None
 
 
-def is_weekday(day: date) -> bool:
-    return day.weekday() < 5
-
-
 def daterange(start: date, end: date) -> list[date]:
     out = []
     cur = start
@@ -84,7 +80,7 @@ def daterange(start: date, end: date) -> list[date]:
     return out
 
 
-def missing_weekday_sessions(sessions_dir: Path, today: date) -> list[date]:
+def missing_daily_sessions(sessions_dir: Path, today: date) -> list[date]:
     yesterday = today - timedelta(days=1)
     latest = latest_session_date(sessions_dir)
     if latest is None:
@@ -93,8 +89,6 @@ def missing_weekday_sessions(sessions_dir: Path, today: date) -> list[date]:
         start = latest + timedelta(days=1)
     out = []
     for day in daterange(start, yesterday):
-        if not is_weekday(day):
-            continue
         if (sessions_dir / f"session-{day.isoformat()}.json").exists():
             continue
         out.append(day)
@@ -120,18 +114,12 @@ def explicit_target_days(args: argparse.Namespace) -> list[date] | None:
 def select_target_days(args: argparse.Namespace, sessions_dir: Path, today: date) -> tuple[list[date], bool]:
     explicit = explicit_target_days(args)
     if explicit is None:
-        return missing_weekday_sessions(sessions_dir, today), False
-    days = []
-    for day in explicit:
-        if not is_weekday(day):
-            print(f"skip {day.isoformat()}: weekend", flush=True)
-            continue
-        days.append(day)
-    return days, True
+        return missing_daily_sessions(sessions_dir, today), False
+    return explicit, True
 
 
 def required_zip_days(day: date) -> list[date]:
-    needed = {day, day - timedelta(days=1), aggregate_session.previous_cash_day(day)}
+    needed = {day, aggregate_session.previous_cash_day(day)}
     return sorted(needed)
 
 
@@ -249,7 +237,7 @@ def run(args: argparse.Namespace) -> int:
     today = utc_today(args.today)
     target_days, explicit = select_target_days(args, sessions_dir, today)
     if not target_days:
-        print("no weekday sessions to update", flush=True)
+        print("no daily sessions to update", flush=True)
         return 0
 
     print(

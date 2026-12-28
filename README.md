@@ -88,9 +88,9 @@ python3 scripts/verify_sessions.py sessions
 
 `--from` / `--to` with `--weekdays` writes a range and refreshes `sessions/manifest.json`. The replay loads that manifest over HTTP.
 
-## Automated weekday refresh
+## Automated daily refresh
 
-`.github/workflows/update-sessions.yml` runs Tuesday–Saturday at 08:00 UTC. It finds missing Monday–Friday sessions after the latest `sessions/session-*.json` date through yesterday UTC, downloads the needed Binance Vision daily zips, runs `scripts/aggregate_session.py`, then `scripts/verify_sessions.py` and `scripts/verify_scoring.py`. If a daily zip is not published yet (HTTP 404), that day is skipped. Session updates are committed to `main` as `Trader Atlas <atlas-at@users.noreply.github.com>`. The library keeps the newest 30 sessions so verification stays inside its 20–30 count.
+`.github/workflows/update-sessions.yml` runs every day at 08:00 UTC. Crypto trades 24/7, so it finds missing calendar-day sessions (Monday–Sunday, holidays included) after the latest `sessions/session-*.json` date through yesterday UTC, downloads the needed Binance Vision daily zips, runs `scripts/aggregate_session.py`, then `scripts/verify_sessions.py` and `scripts/verify_scoring.py`. If a daily zip is not published yet (HTTP 404), that day is skipped. Session updates are committed to `main` as `Trader Atlas <atlas-at@users.noreply.github.com>`. The library keeps the newest 30 sessions so verification stays inside its 20–30 count. Newly generated sessions use the previous calendar day for prior-day references.
 
 Manual runs: **Actions → Update sessions → Run workflow**. Optional inputs are `date` (`YYYY-MM-DD`) or `date_from` / `date_to` for a backfill.
 
@@ -113,7 +113,7 @@ GitHub Pages for this repo publishes from `main` (`/`). A push made with the wor
 
 ### Data
 
-Aggregated from Binance Vision public daily aggTrades for BTCUSDT. Cash window 09:30-16:00 America/New_York, 5-minute bars, $10 price buckets, buy/sell split by `isBuyerMaker`. Prior-day references use the previous weekday cash session. Overnight range is 16:00 ET to 09:30 ET.
+Aggregated from Binance Vision public daily aggTrades for BTCUSDT. Cash window 09:30-16:00 America/New_York, 5-minute bars, $10 price buckets, buy/sell split by `isBuyerMaker`. Newly generated sessions use the previous calendar day for prior-day references. Overnight range is 16:00 ET to 09:30 ET. Existing committed sessions keep their stored prior metadata.
 
 ## License
 

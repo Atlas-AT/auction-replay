@@ -3,8 +3,8 @@ name: Update sessions
 on:
   pull_request:
   schedule:
-    # Tuesday-Saturday 08:00 UTC so the prior weekday UTC daily zip is published.
-    - cron: "0 8 * * 2-6"
+    # Every day 08:00 UTC so the prior UTC daily zip is published.
+    - cron: "0 8 * * *"
   workflow_dispatch:
     inputs:
       date:
@@ -65,7 +65,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Refresh weekday sessions
+      - name: Refresh daily sessions
         env:
           INPUT_DATE: ${{ github.event.inputs.date }}
           INPUT_FROM: ${{ github.event.inputs.date_from }}
@@ -95,7 +95,7 @@ jobs:
           git config user.name "Trader Atlas"
           git config user.email "atlas-at@users.noreply.github.com"
           git add sessions
-          git commit -m "feat: refresh weekday BTC sessions"
+          git commit -m "feat: refresh daily BTC sessions"
           git push origin HEAD:main
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
