@@ -88,6 +88,19 @@ python3 scripts/verify_sessions.py sessions
 
 `--from` / `--to` with `--weekdays` writes a range and refreshes `sessions/manifest.json`. The replay loads that manifest over HTTP.
 
+## Automated weekday refresh
+
+`.github/workflows/update-sessions.yml` runs Tuesday–Saturday at 08:00 UTC. It finds missing Monday–Friday sessions after the latest `sessions/session-*.json` date through yesterday UTC, downloads the needed Binance Vision daily zips, runs `scripts/aggregate_session.py`, then `scripts/verify_sessions.py` and `scripts/verify_scoring.py`. If a daily zip is not published yet (HTTP 404), that day is skipped. Session updates are committed to `main` as `Trader Atlas <atlas-at@users.noreply.github.com>`. The library keeps the newest 30 sessions so verification stays inside its 20–30 count.
+
+Manual runs: **Actions → Update sessions → Run workflow**. Optional inputs are `date` (`YYYY-MM-DD`) or `date_from` / `date_to` for a backfill.
+
+```bash
+python3 scripts/update_sessions.py --dry-run
+python3 scripts/test_update_sessions.py
+```
+
+GitHub Pages for this repo publishes from `main` (`/`). A push made with the workflow `GITHUB_TOKEN` does not retrigger that branch-based Pages build, so the workflow requests a Pages rebuild after it pushes new sessions.
+
 ## Honest limits
 
 <p align="center">

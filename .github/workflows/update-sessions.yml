@@ -1,0 +1,119 @@
+name: Update sessions
+
+on:
+  pull_request:
+  schedule:
+    # Tuesday-Saturday 08:00 UTC so the prior weekday UTC daily zip is published.
+    - cron: "0 8 * * 2-6"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Single session date YYYY-MM-DD
+        required: false
+        type: string
+      date_from:
+        description: Range start YYYY-MM-DD
+        required: false
+        type: string
+      date_to:
+        description: Range end YYYY-MM-DD
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-sessions-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test helper and verify committed sessions
+        run: |
+          python3 scripts/test_update_sessions.py
+          python3 scripts/update_sessions.py --dry-run
+          python3 scripts/verify_sessions.py sessions
+          python3 scripts/verify_scoring.py
+
+  update:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Refresh weekday sessions
+        env:
+          INPUT_DATE: ${{ github.event.inputs.date }}
+          INPUT_FROM: ${{ github.event.inputs.date_from }}
+          INPUT_TO: ${{ github.event.inputs.date_to }}
+        run: |
+          args=(--sessions sessions --zips "$RUNNER_TEMP/binance-zips")
+          if [ -n "${INPUT_DATE}" ]; then
+            args+=(--date "${INPUT_DATE}")
+          elif [ -n "${INPUT_FROM}" ] || [ -n "${INPUT_TO}" ]; then
+            args+=(--from "${INPUT_FROM}" --to "${INPUT_TO}")
+          fi
+          python3 scripts/update_sessions.py "${args[@]}"
+
+      - name: Verify sessions and scoring
+        run: |
+          python3 scripts/verify_sessions.py sessions
+          python3 scripts/verify_scoring.py
+
+      - name: Commit and push session updates
+        id: commit
+        run: |
+          if git diff --quiet -- sessions && git diff --cached --quiet -- sessions; then
+            echo "No session changes"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "Trader Atlas"
+          git config user.email "atlas-at@users.noreply.github.com"
+          git add sessions
+          git commit -m "feat: refresh weekday BTC sessions"
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Request GitHub Pages rebuild
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Branch-based Pages builds are not triggered by GITHUB_TOKEN pushes.
+          # Request a rebuild explicitly so https://atlas-at.github.io/auction-replay/ picks up new sessions.
+          status=$(curl -sS -o /tmp/pages-build.json -w "%{http_code}" -X POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${{ github.repository }}/pages/builds")
+          cat /tmp/pages-build.json
+          echo
+          if [ "$status" != "201" ]; then
+            echo "Pages rebuild request returned HTTP ${status}"
+            exit 1
+          fi
