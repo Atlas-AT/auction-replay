@@ -263,10 +263,8 @@ def aggregate_window(zips: Path, start: datetime, end: datetime, bars_n: int | N
 
 
 def previous_cash_day(day: date) -> date:
-    prev = day - timedelta(days=1)
-    while prev.weekday() >= 5:
-        prev -= timedelta(days=1)
-    return prev
+    # Crypto trades 24/7, so prior references use the previous calendar day.
+    return day - timedelta(days=1)
 
 
 def build_session(zips: Path, day: date) -> dict:
